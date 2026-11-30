@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HunarSuno — Standalone TTS A/B Diagnostic</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 960px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      color: #101828;
+      background: #F4F7FB;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #e4eaf2;
+      border-radius: 14px;
+      padding: 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      margin: 0 0 0.5rem;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 0.75rem 0;
+    }
+
+    button {
+      padding: 0.55rem 0.9rem;
+      border-radius: 8px;
+      border: 1px solid #d0d7e2;
+      background: #fff;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button.primary {
+      background: #3559D8;
+      color: #fff;
+      border-color: #3559D8;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    pre {
+      background: #101828;
+      color: #e4eaf2;
+      padding: 1rem;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      max-height: 420px;
+    }
+
+    .meta {
+      font-size: 0.85rem;
+      color: #475467;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.5rem;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="card">
+    <h1>HunarSuno — Standalone TTS A/B Diagnostic</h1>
+    <div class="meta" id="env-info"></div>
+  </div>
+
+  <div class="card">
+    <strong>Test Mode</strong>
+    <div class="row">
+      <label><input type="radio" name="len" value="short" checked /> Short phrases</label>
+      <label><input type="radio" name="len" value="full" /> Full examination questions</label>
+      <label style="margin-left: 1rem;"><input type="checkbox" id="cancel-before" /> Call speechSynthesis.cancel() right
+        before speak()</label>
+      <label><input type="checkbox" id="neutral-prosody" checked /> Neutral rate=1, pitch=1</label>
+    </div>
+    <div class="row">
+      <button class="primary" id="run-all">Run A–E Sequentially</button>
+      <button id="btn-a">A: HI (Explicit Voice)</button>
+      <button id="btn-b">B: HI (No Voice / lang=hi-IN)</button>
+      <button id="btn-c">C: MR (Explicit Voice)</button>
+      <button id="btn-d">D: MR (No Voice / lang=mr-IN)</button>
+      <button id="btn-e">E: EN (Explicit Voice)</button>
+      <button id="btn-stop">Stop / Cancel</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>Results Log</strong>
+    <pre id="log">Initializing...</pre>
+  </div>
+
+  <div class="card">
+    <strong>Detected Voices (<span id="voice-count">0</span>)</strong>
+    <pre id="voices-list">Loading...</pre>
+  </div>
+
+  <script>
+    const SHORT = {
+      hi: 'नमस्ते। यह हिंदी आवाज की जांच है।',
+      mr: 'नमस्कार. ही मराठी आवाज तपासणी आहे.',
+      en: 'Hello. This is a speech test.'
+    };
+    const FULL = {
+      hi: 'कार्यशाला की एक मोटर बहुत गर्म हो रही है और उससे घरघराहट की आवाज़ आ रही है। आप सबसे पहले क्या करेंगे?',
+      mr: 'वर्कशॉपमधील एक मोटर खूप गरम झाली आहे आणि घरघर आवाज करत आहे. तुम्ही सर्वप्रथम काय कराल?',
+      en: 'A workshop motor has become unusually hot and is making a grinding noise. What is the first thing you would do?'
+    };
+
+    const logEl = document.getElementById('log');
+    const voicesEl = document.getElementById('voices-list');
+    const countEl = document.getElementById('voice-count');
+    const envEl = document.getElementById('env-info');
+
+    function appendLog(obj) {
+      const line = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+      logEl.textContent = (logEl.textContent === 'Initializing...' ? '' : logEl.textContent + '\n---\n') + line;
+      console.log('[TTS-DIAG]', obj);
+    }
+
+    function updateEnv() {
+      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      envEl.innerHTML = `
+        <div><strong>speechSynthesis:</strong> ${'speechSynthesis' in window}</div>
+        <div><strong>navigator.onLine:</strong> ${navigator.onLine}</div>
+        <div><strong>speaking/pending/paused:</strong> ${window.speechSynthesis?.speaking}/${window.speechSynthesis?.pending}/${window.speechSynthesis?.paused}</div>
+        <div><strong>Browser:</strong> ${navigator.userAgent.match(/(Edg|Chrome)\/[\d.]+/)?.[0] || navigator.userAgent.slice(0, 40)}</div>
+      `;
+      countEl.textContent = voices.length;
+      voicesEl.textContent = voices.map((v, i) =>
+        `${i + 1}. ${v.name} | lang=${v.lang} | localService=${v.localService} | default=${v.default} | uri=${v.voiceURI}`
+      ).join('\n') || 'No voices loaded yet.';
+    }
+
+    if ('speechSynthesis' in window) {
+      updateEnv();
+      window.speechSynthesis.addEventListener('voiceschanged', updateEnv);
+    }
+
+    function findVoice(locale) {
+      const voices = window.speechSynthesis.getVoices();
+      const target = locale.toLowerCase();
+      const base = target.split('-')[0];
+      return voices.find(v => v.lang.toLowerCase() === target) ||
+        voices.find(v => v.lang.toLowerCase().startsWith(base + '-')) ||
+        voices.find(v => v.lang.toLowerCase() === base) ||
+        null;
+    }
+
+    function runTest(label, langKey, locale, assignVoice) {
+      return new Promise(resolve => {
+        const useFull = document.querySelector('input[name="len"]:checked').value === 'full';
+        const callCancel = document.getElementById('cancel-before').checked;
+        const neutral = document.getElementById('neutral-prosody').checked;
+        const text = (useFull ? FULL : SHORT)[langKey];
+
+        if (callCancel || window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+
+        const utt = new SpeechSynthesisUtterance(text);
+        utt.lang = locale;
+        utt.rate = neutral ? 1.0 : 0.94;
+        utt.pitch = neutral ? 1.0 : 1.02;
+
+        const voice = assignVoice ? findVoice(locale) : null;
+        if (voice) utt.voice = voice;
+
+        const record = {
+          test: label,
+          text,
+          lang: utt.lang,
+          assignVoice,
+          voice: utt.voice ? {
+            name: utt.voice.name,
+            voiceURI: utt.voice.voiceURI,
+            lang: utt.voice.lang,
+            localService: utt.voice.localService,
+            default: utt.voice.default,
+          } : null,
+          onstart: false,
+          onend: false,
+          onerror: null,
+          durationMs: null,
+        };
+
+        const t0 = performance.now();
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          record.durationMs = Math.round(performance.now() - t0);
+          appendLog(record);
+          resolve(record);
+        };
+
+        const timer = setTimeout(() => {
+          record.onerror = 'watchdog-timeout-8000ms';
+          finish();
+        }, 8000);
+
+        utt.onstart = () => { record.onstart = true; };
+        utt.onend = () => { record.onend = true; finish(); };
+        utt.onerror = (e) => { record.onerror = e.error || 'unknown'; finish(); };
+
+        window.speechSynthesis.speak(utt);
+      });
+    }
+
+    document.getElementById('btn-a').onclick = () => runTest('A: HI explicit voice', 'hi', 'hi-IN', true);
+    document.getElementById('btn-b').onclick = () => runTest('B: HI no explicit voice', 'hi', 'hi-IN', false);
+    document.getElementById('btn-c').onclick = () => runTest('C: MR explicit voice', 'mr', 'mr-IN', true);
+    document.getElementById('btn-d').onclick = () => runTest('D: MR no explicit voice', 'mr', 'mr-IN', false);
+    document.getElementById('btn-e').onclick = () => runTest('E: EN explicit voice', 'en', 'en-IN', true);
+    document.getElementById('btn-stop').onclick = () => { window.speechSynthesis.cancel(); appendLog('Cancelled'); };
+
+    document.getElementById('run-all').onclick = async () => {
+      logEl.textContent = '';
+      await runTest('A: HI explicit voice', 'hi', 'hi-IN', true);
+      await new Promise(r => setTimeout(r, 300));
+      await runTest('B: HI no explicit voice', 'hi', 'hi-IN', false);
+      await new Promise(r => setTimeout(r, 300));
+      await runTest('C: MR explicit voice', 'mr', 'mr-IN', true);
+      await new Promise(r => setTimeout(r, 300));
+      await runTest('D: MR no explicit voice', 'mr', 'mr-IN', false);
+      await new Promise(r => setTimeout(r, 300));
+      await runTest('E: EN explicit voice', 'en', 'en-IN', true);
+    };
+  </script>
+</body>
+
+</html>

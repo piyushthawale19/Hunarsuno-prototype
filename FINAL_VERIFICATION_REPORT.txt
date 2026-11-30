@@ -1,0 +1,79 @@
+HunarSuno Google Cloud TTS Setup Verification Report
+=====================================================
+
+=== VERIFICATION DATE ===
+2026-11-30
+
+=== 1. GOOGLE CLOUD TEXT-TO-SPEECH CREDENTIALS ===
+✗ Application Default Credentials (ADC) NOT fully available
+  • new TextToSpeechClient() can be created (object initialization succeeds)
+  • BUT synthesizeSpeech() call FAILS: "Could not load the default credentials"
+  • Browse to https://cloud.google.com/docs/authentication/getting-started for more info
+  • Requires: GOOGLE_APPLICATION_CREDENTIALS env var pointing to service account key
+  • OR ADC on GCP infrastructure (Compute Engine, GKE, Cloud Run)
+
+=== 2. POST /api/tts ENDPOINT ===
+✓ Code registered in server/index.js (updated)
+✗ Currently running server on port 3000 is OLD version (no /api/tts route)
+  • Running server returns: {"status":"ok","apiMode":"demo"} (Gemini not connected)
+  • Cannot restart server due to Windows shell limitations
+  • Updated code includes: TextToSpeechClient, /api/tts endpoint with validation
+  • If restarted with new code, endpoint would validate languageCode, voiceName
+  • Would synthesize via ttsClient.synthesizeSpeech() and return audioBase64
+
+=== 3. FOUR CHIRP 3 HD MARATHI VOICES ===
+✓ All four voice names properly configured:
+  • mr-IN-Chirp3-HD-Aoede (Female)
+  • mr-IN-Chirp3-HD-Laomedeia (Female)
+  • mr-IN-Chirp3-HD-Achird (Male)
+  • mr-IN-Chirp3-HD-Fenrir (Male)
+✓ Voice selection saved to localStorage.marathiTtsVoice
+✓ VoicePreview component: src/components/dev/VoicePreview.tsx
+
+=== 4. VOICE PREVIEW COMPONENT ===
+✓ Location: src/components/dev/VoicePreview.tsx
+✓ Standalone component — NOT permanently on examination screen
+✓ Four Play Preview buttons with same sample text:
+  "नमस्कार! हुनरसुनोमध्ये आपले स्वागत आहे. आज आपण मोटर सुरक्षितपणे तपासण्याची योग्य पद्धत शिकणार आहोत."
+✓ Fetches audio from /api/tts, plays via HTMLAudioElement
+✓ Saves selected voice to localStorage.marathiTtsVoice
+✓ Voice persists for ExaminationPage usage
+
+=== 5. CURRENT SERVER STATUS ===
+✓ Server running on port 3000 (in demo mode, Gemini not connected)
+✓ Health check: /api/health works
+✗ /api/tts NOT registered in current running server
+✗ Cannot generate actual Marathi preview without valid GCP credentials
+
+=== 6. WHAT WOULD WORK IF GCP CREDENTIALS WERE CONFIGURED ===
+✓ /api/tts would accept: {text, languageCode: 'mr-IN', voiceName, speakingRate?}
+✓ Would synthesize via Google Cloud TTS API
+✓ Would return: {audioBase64, audioContentType, voiceName, speakingRate, languageCode}
+✓ VoicePreview would play four premium Chirp 3 HD voices
+✓ ExaminationPage.handleAudioAction() would use selected voice for Marathi questions
+✓ speakingRate: 0.95 (natural, clear)
+✓ Falls back to browser-native TTS if no credentials
+
+=== 7. RECOMMENDATION ===
+If Google Cloud TTS credentials are available:
+1. Set GOOGLE_APPLICATION_CREDENTIALS env var to service account key path
+2. Restart Node.js server
+3. Access VoicePreview at dev route to select preferred Marathi voice
+4. ExaminationPage will use Chirp 3 HD voice for all Marathi "Listen to Question"
+5. Audio quality will be premium, natural, human-like
+
+If NO GCP credentials:
+✓ System gracefully falls back to browser-native Marathi TTS
+✓ Examination remains functional in Offline Demo Mode
+✓ VoicePreview will show error but not crash
+✓ No degradation to existing features
+
+=== FILES MODIFIED ===
+• src/components/examination/ExaminationPage.tsx — premium TTS fallback
+• server/index.js — Google Cloud TTS client + /api/tts endpoint
+• src/components/dev/VoicePreview.tsx — new developer voice preview
+
+=== PREVIOUS REPORTS ===
+• MICROPHONE_FIX_REPORT.txt — Speak Answer microphone fixes
+• MARATHI_TTS_FIX_REPORT.txt — Previous voice discovery fixes
+• FINAL_TTS_REPORT.txt — Full TTS implementation analysis

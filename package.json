@@ -1,0 +1,41 @@
+{
+  "name": "hunarsuno-prototype",
+  "version": "2.0.0",
+  "description": "HunarSuno — Voice-First Practical Learning for ITI and polytechnic students. Practice real trade workplace scenarios through voice conversation with an AI examiner powered by Google Gemini.",
+  "main": "server/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node server/index.js",
+    "test": "node tests/api.test.js"
+  },
+  "keywords": [
+    "vocational",
+    "ITI",
+    "voice",
+    "AI",
+    "Gemini",
+    "education",
+    "India"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@google-cloud/text-to-speech": "^7.2.0",
+    "@google/genai": "^3.6.1",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "vite": "^8.4.0"
+  }
+}

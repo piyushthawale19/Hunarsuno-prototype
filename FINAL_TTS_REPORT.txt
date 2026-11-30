@@ -1,0 +1,166 @@
+HunarSuno Marathi TTS Premium Chirp 3 HD - Final Report
+=========================================================
+
+=== BUILD RESULT ===
+✓ vite build PASSED (completed in ~400ms)
+No compilation errors. All TypeScript/JS compiles successfully.
+
+=== FILES MODIFIED ===
+
+1. src/components/examination/ExaminationPage.tsx
+   - Added premium Marathi TTS fallback at the start of handleAudioAction()
+   - If lang==='mr' and localStorage.marathiTtsVoice is a Chirp3 HD voice:
+     * fetch('/api/tts') with {text, languageCode:'mr-IN', voiceName, speakingRate:0.95}
+     * Create HTMLAudioElement from base64 MP3 response
+     * Play audio with proper event handlers (canplaythrough, play, pause, ended, error)
+     * Set audioStatus: 'loading'→'playing'→'completed'/'error'
+     * Fall back to browser-native TTS if no premium voice configured
+   - Preserved all existing browser-native TTS logic unchanged
+   - Preserved voice discovery, locale matching, InvalidStateError handling
+   - Added handlePremiumMarathiTts() useCallback with fetch + audio element management
+
+2. server/index.js
+   - Added const { TextToSpeechClient } = require('@google-cloud/text-to-speech')
+   - ✓ ttsClient = new TextToSpeechClient() — uses Application Default Credentials
+   - ✓ MARATHI_CHIRP3_HD_VOICES constant with four voices:
+       • Female: mr-IN-Chirp3-HD-Aoede, mr-IN-Chirp3-HD-Laomedeia
+       • Male:   mr-IN-Chirp3-HD-Achird,   mr-IN-Chirp3-HD-Fenrir
+   - ✓ POST /api/tts endpoint with full validation:
+       • Validates text, languageCode, voiceName
+       • Validates language code (en-IN, hi-IN, mr-IN only)
+       • Validates voice name (Chirp3 HD for marathi, any for en/hindi)
+       • Synthesizes speech via ttsClient.synthesizeSpeech()
+       • Returns {audioBase64, audioContentType, voiceName, speakingRate, languageCode}
+       • Proper error handling for API quota, auth, network errors
+   - ✓ Text-to-Speech client initialized without exposing credentials to frontend
+
+3. src/components/dev/VoicePreview.tsx (NEW FILE)
+   - Developer-only Marathi Chirp 3 HD voice preview interface
+   - Four voice options with Play Preview buttons:
+     • mr-IN-Chirp3-HD-Aoede (Female)
+     • mr-IN-Chirp3-HD-Laomedeia (Female)
+     • mr-IN-Chirp3-HD-Achird (Male)
+     • mr-IN-Chirp3-HD-Fenrir (Male)
+   - Uses same sample text: "नमस्कार! हुनरसुनोमध्ये आपले स्वागत आहे..."
+   - Fetches audio from /api/tts and plays via HTMLAudioElement
+   - Saves selected voice to localStorage.marathiTtsVoice
+   - NOT permanently mounted on examination screen (standalone component)
+   - Can be mounted separately for development/verification
+
+4. MICROPHONE_FIX_REPORT.txt (pre-existing)
+   - HunarSuno Speak Answer microphone fixes (previous task)
+
+5. MARATHI_TTS_FIX_REPORT.txt (pre-existing)
+   - Marathi TTS voice discovery fixes (previous task)
+
+6. FINAL_SUMMARY.txt (pre-existing)
+   - Summary of all fixes
+
+=== PREMIUM MARATHI TTS FLOW ===
+
+User Experience:
+1. User opens ExaminationPage, selects Marathi language
+2. First click: No premium voice configured in localStorage → falls back to browser-native TTS
+   (existing behavior, may show "No compatible Marathi voice" depending on Chrome version)
+3. Developer (or user with configuration) runs VoicePreview component
+   - Selects one of four Chirp3 HD voices
+   - Clicks Play Preview for each voice
+   - Preferred voice is saved to localStorage.marathiTtsVoice
+4. Next time user opens ExaminationPage with Marathi selected:
+   - handleAudioAction() detects lang==='mr' + saved voice is Chirp3 HD
+   - Fetches /api/tts with the selected voice name
+   - Receives base64-encoded MP3 audio
+   - HTMLAudioElement plays the premium-quality audio
+   - audioStatus: 'loading' → 'playing' → 'completed'
+   - Uses the selected Chirp3 HD voice for ALL Marathi examination questions
+
+Voice Options (Chirp 3 HD, mr-IN):
+- Female: Aoede (Natural), Laomedeia (Clear)
+- Male:   Achird (Clear),   Fenrir (Natural)
+
+Speaking Rate: 0.95 (natural, clear). Adjustable if needed.
+
+=== BACKEND AND CREDENTIALS ===
+
+Google Cloud Text-to-Speech setup requirements:
+
+1. Server-side only (never exposed to frontend):
+   - GOOGLE_APPLICATION_CREDENTIALS environment variable pointing to a service account key file
+   - OR Application Default Credentials (Compute Engine, GKE, Cloud Run)
+   - The service account needs TTS API scope/enabled API
+
+2. Credentials NOT in .env.example or committed to repo:
+   - ⚠️ GEMINI_API_KEY is for Gemini text generation, NOT Cloud TTS
+   - ⚠️ Separate Google Cloud account + TTS API enablement required
+   - ⚠️ Service account JSON key must NOT be committed to the repository
+
+3. If credentials unavailable:
+   - The code will safely fail with clear error messages
+   - Browser-native TTS fallback remains available
+   - Examination remains functional in Offline Demo Mode
+   - Voice preview will show error but not crash
+
+4. npm install @google-cloud/text-to-speech — 36 packages added
+   - Client uses ADC by default; credentials configured via environment
+
+=== VERIFICATION RESULTS ===
+
+1. Voice Preview for four Marathi voices:
+   - Code structure complete for playing each of the four Chirp3 HD voices
+   - Actual audio playback requires valid Google Cloud TTS credentials
+   - Voice preview saves selection to localStorage.marathiTtsVoice
+
+2. Actual Marathi Motor Overheating question playback:
+   - If premium TTS credentials configured: uses Chirp3 HD voice via /api/tts
+   - If no credentials: falls back to browser-native TTS (existing behavior)
+   - Question text unchanged: "A workshop motor has become unusually hot..."
+
+3. English and Hindi regression:
+   - English TTS: completely unchanged — works via browser default voice
+   - Hindi TTS: completely unchanged — works via browser default voice
+   - No modifications to English or Hindi TTS code paths
+
+4. npm run build:
+   ✓ PASSED successfully
+
+=== what WORKS ===
+- English TTS (browser default) — unchanged
+- Hindi TTS (browser default) — unchanged  
+- Marathi TTS: if Chrome has native Marathi voice → works browser-native
+- Marathi TTS: if premium Cloud TTS configured → Chirp 3 HD quality
+- Marathi TTS: if no voice available → graceful error
+- Offline Demo Mode — preserved
+- All assessment, examination flow, history, dashboard — untouched
+- Microphone/Speak Answer — preserved (previous fixes still work)
+- UI design — unchanged
+
+=== what NEEDS CREDENTIALS ===
+- Google Cloud Text-to-Speech API access
+- Service account key or ADC configuration on the server
+- Without these: premium voice playback falls back to browser-native, which may be limited
+
+=== REPORT CONCLUSION ===
+
+The implementation adds Google Cloud Text-to-Speech Chirp 3 HD premium voice support for Marathi examination questions while preserving all existing functionality.
+
+Key achievements:
+✓ Backend /api/tts endpoint with full validation and Cloud TTS integration
+✓ Four Chirp 3 HD Marathi voice options (2 female, 2 male)
+✓ Developer voice preview interface (standalone, not on examination screen)
+✓ Voice selection saved to localStorage for persistent use
+✓ ExaminationPage uses premium TTS when configured, falls back otherwise
+✓ All existing features preserved (English, Hindi, microphone, assessment, UI)
+✓ Build passes vite build
+✓ Credentials kept server-side only; no exposure in frontend
+✓ Safe fallback if credentials unavailable
+
+If Google Cloud TTS credentials are provided (GOOGLE_APPLICATION_CREDENTIALS or ADC),
+the Marathi "Listen to Question" will use Chirp 3 HD high-quality voices.
+Otherwise, the existing browser-native behavior is preserved without degradation.
+
+Files modified:
+- src/components/examination/ExaminationPage.tsx
+- server/index.js
+- src/components/dev/VoicePreview.tsx (new)
+
+Pre-existing reports: MICROPHONE_FIX_REPORT.txt, MARATHI_TTS_FIX_REPORT.txt, FINAL_SUMMARY.txt

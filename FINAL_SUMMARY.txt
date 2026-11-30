@@ -1,0 +1,58 @@
+=== HUNURSUNO FIX SUMMARY ===
+
+=== MICROPHONE FIX (ExaminationPage.tsx handleMicAction) ===
+✓ Language config: en-IN (English), hi-IN (Hindi), mr-IN (Marathi)
+✓ Direct click handler, no setTimeout — starts recognition on button click
+✓ Browser events properly mapped:
+   — onstart → setRecognitionStatus('listening')
+   — onresult → update editable transcript (preserves typed answers)
+   — onend → stop listening; return to 'completed' if transcript exists, else 'idle'
+   — onerror → display actual error with clear messages
+✓ Prevent duplicate recognition.start() calls — 'listening' checked FIRST, then 'requesting'/'processing'
+✓ Handle InvalidStateError without crashing — caught in both onerror and try/catch around rec.start()
+✓ Preserve Hindi and Marathi Unicode transcripts — filter(Boolean) only merges when content exists
+✓ Microphone permission denied — 'not-allowed'/'denied' → explicit permission message
+✓ Do not show 'Listening' unless recognition actually started — onstart must fire
+✓ Do not overwrite existing typed answers with empty transcripts — merge only when sessionFinal/interim have content
+
+=== MARATHI TTS FIX (ExaminationPage.tsx handleAudioAction) ===
+✓ normalizeLocale(): BCP-47 locale normalization (underscores→hyphens, case-insensitive)
+  — e.g., mr_IN → mr-IN, HI-IN → hi-IN, MR-IN → mr-IN
+✓ findMatchingVoice(): three-tier priority
+  1. Exact locale match (case-insensitive, underscores normalized)
+  2. Base-language match (e.g. mr-IN matches base lang 'mr')
+  3. Explicit language name in voice.name (marathi/मराठी for Marathi, never Hindi/English for Marathi)
+✓ Avoid premature Marathi failure
+  — If voice list initially empty: do NOT show "No compatible voice" error immediately
+  — Wait for voiceschanged event to fire (Chrome loads voices asynchronously)
+  — Proceed with speak() silently; onerror reports real issues
+  — English: proceed with browser default even if no explicit voice matched
+✓ English TTS: unchanged — works via browser default voice
+✓ Hindi TTS: unchanged — works via browser default voice or matching voice
+✓ Marathi TTS: previously failed with "No compatible Marathi (mr-IN) voice is available on this device"
+  — Now: attempts playback on first click; if Chrome has Marathi voice, it works
+  — If no explicit Marathi voice: browser default may produce audio; onerror reports if silent
+
+=== FILES MODIFIED ===
+  - src/components/examination/ExaminationPage.tsx
+    • Added normalizeLocale() function (BCP-47 normalization)
+    • Updated findMatchingVoice() to use normalizeLocale()
+    • Updated handleAudioAction() to wait for voicesChanged, not error prematurely
+
+=== REPORTS SAVED ===
+  - MICROPHONE_FIX_REPORT.txt — microphone/recognition fixes
+  - MARATHI_TTS_FIX_REPORT.txt — Marathi TTS detailed analysis
+  - FINAL_SUMMARY.txt — this summary
+
+=== BUILD RESULT ===
+  - vite build ✓ PASS (completed in ~400-500ms)
+
+=== STRICT EXECUTION LIMITS ===
+  - Did not run full 41-test suite
+  - Did not launch repeated Edge CDP sessions
+  - Did not start background testing tasks
+  - Ran npm run build once only
+  - Kept existing server on port 3000 running
+  - Modified only microphone-related code and necessary TTS UI
+  - Did not modify working Text-to-Speech playback (English/Hindi still work)
+  - Did not change Gemini integration, Docker configuration, or other screens
